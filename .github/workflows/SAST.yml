@@ -1,0 +1,71 @@
+name: SAST (Semgrep + CodeQL)
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: "15 4 * * 1" # Weekly deep scan on Mondays
+
+permissions:
+  contents: read
+  security-events: write # Required to upload SARIF to GitHub Security tab
+
+jobs:
+  semgrep:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Full history helps Semgrep diff-aware scanning and baseline tracking
+          fetch-depth: 0
+
+      - name: Run Semgrep and export SARIF
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: p/ci
+          generateSarif: "1"
+          # Optional: uncomment if using Semgrep AppSec Platform / Pro rules
+          # semgrepAppToken: ${{ secrets.SEMGREP_APP_TOKEN }}
+
+      - name: Upload Semgrep SARIF to GitHub Security
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  codeql:
+    name: CodeQL SAST
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Adjust languages to match your repository (e.g., csharp, python, javascript-typescript, go, java-kotlin)
+        language: [ python, javascript-typescript ]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          # Use "none" for interpreted/script languages, or "autobuild" / custom build steps for compiled code (e.g., C#/.NET)
+          build-mode: none
+
+      # For compiled languages like C#/.NET, replace build-mode: none above and run your build/restore before analyze:
+      # - name: Setup .NET
+      #   uses: actions/setup-dotnet@v4
+      #   with:
+      #     dotnet-version: "8.0.x"
+      # - name: Build project
+      #   run: dotnet build --configuration Release --no-incremental
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
