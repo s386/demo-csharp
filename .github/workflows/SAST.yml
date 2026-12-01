@@ -13,13 +13,14 @@ permissions:
   security-events: write # Required to upload SARIF to GitHub Security tab
 
 jobs:
-semgrep:
+  semgrep:
     name: Semgrep SAST
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          # Full history helps Semgrep diff-aware scanning and baseline tracking
           fetch-depth: 0
 
       - name: Set up Python
@@ -31,11 +32,12 @@ semgrep:
         run: |
           python -m pip install --upgrade pip
           pip install semgrep
+          # Optional: export SEMGREP_APP_TOKEN=${{ secrets.SEMGREP_APP_TOKEN }} if using Semgrep AppSec Platform / Pro
           semgrep scan --config p/ci --sarif --output=semgrep.sarif
 
       - name: Upload Semgrep SARIF to GitHub Security
         uses: github/codeql-action/upload-sarif@v4
-        if: always()
+        if: always() && hashFiles('semgrep.sarif') != ''
         with:
           sarif_file: semgrep.sarif
           category: semgrep
