@@ -49,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         # Adjust languages to match your repository (e.g., csharp, python, javascript-typescript, go, java-kotlin)
-        language: [ python, javascript-typescript ]
+        language: [ csharp, javascript-typescript ]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
